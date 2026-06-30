@@ -522,11 +522,11 @@ Estructura sugerida:
 src/
  |- components/
  |   |- forms/
- |       |- FormField.jsx
- |       |- LoginForm.jsx
- |       |- RegisterForm.jsx
- |       |- SearchForm.jsx
- |       |- MovieForm.jsx
+ |   |    |- FormField.jsx
+ |   |    |- LoginForm.jsx
+ |   |    |- RegisterForm.jsx
+ |   |    |- SearchForm.jsx
+ |   |    |- MovieForm.jsx
 ```
 
 Reglas de formularios:
