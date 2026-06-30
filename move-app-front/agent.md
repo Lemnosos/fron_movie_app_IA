@@ -104,7 +104,7 @@ Si no existe variable de entorno, usar un valor predeterminado claro y documenta
 - Evitar anidamiento Sass profundo; preferir un máximo de 2-3 niveles.
 - No depender de selectores de estructura frágiles como `.page div ul li button`.
 
-## 5. Arquitectura
+## 4. Arquitectura
 
 ### Límites de Capas y Responsabilidad Única
 
@@ -138,8 +138,8 @@ Estructura sugerida:
 
 ```text
 src/
-  router/
-    AppRouter.jsx
+ |- router/
+ |   |- AppRouter.jsx
 ```
 
 Rutas sugeridas:
@@ -157,7 +157,24 @@ Rutas sugeridas:
 
 Reglas:
 
-- `App.jsx` debe seguir siendo un punto de entrada simple.
+- `App.jsx` debe actuar como layout principal de la aplicación con esta estructura:
+
+```jsx
+<>
+  <header>
+    <h1>Movie App</h1>
+    <Navbar />
+  </header>
+  <main>
+    <AppRouter />
+  </main>
+  <footer>
+    <p>© Movie App con IA</p>
+  </footer>
+</>
+```
+
+No añadir lógica adicional en `App.jsx`; debe ser simple y delegar todo a los componentes y al router.
 - Las pantallas completas deben vivir en `src/pages`.
 - Los componentes reutilizables deben vivir en `src/components`.
 - Las rutas protegidas deben usar un componente como `ProtectedRoute`.
@@ -183,22 +200,48 @@ Mantener la estructura simple. Una estructura final probable:
 
 ```text
 src/
-  components/
-  hooks/
-    useConsultas.js
-  pages/
-  router/
-    AppRouter.jsx
-  styles/
-  test/
-    mocks/
-  App.jsx
-  main.jsx
+ |- components/
+ |- hooks/
+ |   |- useConsultas.js
+ |- pages/
+ |- router/
+ |   |- AppRouter.jsx
+ |- styles/
+ |- test/
+ |   |- mocks/
+ |- App.jsx
+ |- main.jsx
 ```
 
 La IA puede ajustar la estructura si el proyecto lo necesita, pero debe mantenerla entendible.
 
-## 6. Backend y Sesión
+### Árbol de Componentes
+
+Páginas (en `src/pages/`):
+
+| Archivo                  | Ruta asociada                                  | Propósito                        |
+| ------------------------ | ---------------------------------------------- | -------------------------------- |
+| `LoginPage.jsx`          | `/login`                                       | Login de usuario                 |
+| `RegisterPage.jsx`       | `/register`                                    | Registro de usuario              |
+| `MoviesPage.jsx`         | `/movies`                                      | Búsqueda y catálogo de películas |
+| `MovieDetailPage.jsx`    | `/movies/:id`                                  | Detalle de una película          |
+| `FavoritesPage.jsx`      | `/favorites`                                   | Lista de favoritos del usuario   |
+| `AdminPage.jsx`          | `/admin`                                       | Panel de admin con listado       |
+| `AdminMovieFormPage.jsx` | `/admin/movies/new` y `/admin/movies/:id/edit` | Crear y editar película          |
+
+Componentes reutilizables (en `src/components/`):
+
+| Categoría   | Componentes                                                                             |
+| ----------- | --------------------------------------------------------------------------------------- |
+| Layout      | `Navbar.jsx`, `Footer.jsx`                                                              |
+| Películas   | `MovieCard.jsx`, `MovieList.jsx`, `FavoriteButton.jsx`                                  |
+| UI comunes  | `LoadingSpinner.jsx`, `ErrorMessage.jsx`, `EmptyState.jsx`                              |
+| Protección  | `ProtectedRoute.jsx`, `AdminRoute.jsx`                                                  |
+| Formularios | `FormField.jsx`, `LoginForm.jsx`, `RegisterForm.jsx`, `SearchForm.jsx`, `MovieForm.jsx` |
+
+No crear componentes adicionales sin justificación. Si una página crece demasiado, extraer subcomponentes específicos en la misma carpeta `components/`.
+
+## 5. Backend y Sesión
 
 ### Comunicación con el Backend
 
@@ -208,8 +251,8 @@ La app debe usar un hook para la comunicación con endpoints:
 
 ```text
 src/
-  hooks/
-    useConsultas.js
+ |- hooks/
+ |   |- useConsultas.js
 ```
 
 Este hook es la única capa de la aplicación permitida para llamar a `fetch` directamente para comunicación con el backend.
@@ -220,8 +263,7 @@ Reglas:
 - Las páginas no deben construir URLs del backend manualmente.
 - Las páginas y componentes consumen funciones expuestas por el hook.
 - El hook debe usar `VITE_API_URL`.
-- Las solicitudes protegidas deben incluir `credentials: 'include'`.
-- El hook no debe enviar `Authorization: Bearer`.
+- Las solicitudes protegidas deben incluir `Authorization: Bearer <token>`.
 - El hook debe centralizar el manejo básico de errores HTTP.
 - El hook debe exponer funciones claras orientadas al dominio.
 
@@ -244,17 +286,18 @@ deleteMovie()
 
 Si una función necesita `FormData`, como crear o actualizar película, construirla en un pequeño helper testeado como `buildMovieFormData`.
 
-### Cookies y Sesión
+### Gestión del Token JWT
 
-La app debe tratar la gestión de sesión como una responsabilidad del backend a través de cookies.
+El login y signup devuelven un `token` JWT que debe almacenarse en memoria (estado React o Context) y enviarse en cada solicitud protegida.
+
+El token se guarda en memoria, no en `localStorage` ni `sessionStorage`. Esto implica que al recargar la página el usuario pierde la sesión y debe volver a loguearse. Es una limitación asumida para este proyecto.
 
 Reglas:
 
-- No leer cookies manualmente desde JavaScript.
-- Asumir cookies `HttpOnly` si el backend está configurado correctamente.
-- No almacenar datos sensibles en `localStorage`, `sessionStorage` o estado frontend persistente.
-- No imprimir cookies, credenciales o datos sensibles en la consola.
-- Si la sesión expira o el backend devuelve `401`, mostrar un mensaje claro y redirigir al login cuando corresponda.
+- Tras login/signup exitoso, guardar el token en un estado o Context. No persistir en `localStorage` ni `sessionStorage`.
+- Enviar el token en cada solicitud protegida como `Authorization: Bearer <token>`.
+- No imprimir el token, credenciales o datos sensibles en la consola.
+- Si el backend devuelve `401`, el token ha expirado o es inválido. Limpiar el token del estado y redirigir al login.
 
 ### Autenticación
 
@@ -262,15 +305,16 @@ La app debe soportar:
 
 - Registro con `POST /auth/signup`.
 - Login con `POST /auth/login`.
-- Cookies de sesión gestionadas por el backend.
-- Envío automático de cookies en solicitudes protegidas.
-- Sin almacenamiento de JWT en `localStorage`, `sessionStorage` o globales del frontend.
-- Sin paso manual de JWT a través de `Authorization`.
-- Solicitudes `fetch` con credentials:
+- Token JWT recibido en la respuesta de login/signup.
+- Envío del token JWT en la cabecera `Authorization: Bearer <token>` en cada solicitud protegida.
+- Almacenar el token en memoria (Context o estado React), no en `localStorage` ni `sessionStorage`.
+- Solicitudes `fetch` con la cabecera Authorization:
 
 ```js
 fetch(url, {
-  credentials: 'include',
+  headers: {
+    Authorization: `Bearer ${token}`,
+  },
 })
 ```
 
@@ -282,7 +326,7 @@ El backend distingue entre usuarios normales y administradores.
 
 No asumir que un endpoint devuelve el perfil o rol del usuario actual si no existe en el YAML.
 
-Si se necesita un modo usuario/admin, usar un enfoque temporal claro y explicar que los permisos dependen de la sesión activa de cookies.
+Si se necesita un modo usuario/admin, usar un enfoque temporal claro y explicar que los permisos dependen del token JWT del usuario.
 
 ### Funcionalidades de Usuario
 
@@ -326,7 +370,7 @@ Campos esperados:
 
 No establecer `Content-Type` manualmente al usar `FormData`; dejar que el navegador lo establezca.
 
-## 7. UI/UX
+## 6. UI/UX
 
 ### Criterios Visuales
 
@@ -362,14 +406,43 @@ Los estilos deben usar Sass:
 - Usar variables, mixins o partials solo cuando añadan claridad.
 - No añadir Tailwind, Styled Components, Emotion o frameworks CSS externos.
 
-Pantallas/secciones mínimas:
+### Sistema de Diseño
 
-- Login y registro.
-- Búsqueda/catálogo de películas.
-- Favoritos.
-- Detalle de película.
-- Panel de admin.
-- Formulario de crear/editar película.
+Paleta de colores (tema claro/oscuro):
+
+| Variable    | Claro     | Oscuro    |
+| ----------- | --------- | --------- |
+| `--bg`      | `#ffffff` | `#16171d` |
+| `--text`    | `#6b6375` | `#9ca3af` |
+| `--text-h`  | `#08060d` | `#f3f4f6` |
+| `--accent`  | `#aa3bff` | `#c084fc` |
+| `--border`  | `#e5e4e7` | `#2e303a` |
+| `--error`   | `#dc2626` | `#f87171` |
+| `--success` | `#16a34a` | `#4ade80` |
+
+Layout:
+
+- Contenedor principal centrado con ancho máximo de 1126px.
+- Header/Navbar fijo arriba con enlaces principales.
+- Login y register centrados vertical y horizontalmente.
+- Catálogo de películas en cuadrícula (grid) responsiva: 1 columna en móvil, 2 en tablet, 3-4 en escritorio.
+- Detalle de película: layout de una columna con imagen arriba y datos debajo.
+- Admin: tabla o lista con acciones (editar, eliminar).
+
+Tipografía:
+
+- Fuente del sistema: `system-ui, 'Segoe UI', Roboto, sans-serif`.
+- Mono: `ui-monospace, Consolas, monospace`.
+- Tamaño base: 16px móvil, 18px escritorio.
+
+Componentes visuales:
+
+- **Navbar**: fondo `--bg`, borde inferior `--border`, enlaces en `--text-h`, activo con `--accent`.
+- **MovieCard**: fondo `--bg`, borde `--border`, borde redondeado 8px, sombra sutil en hover. Título en `--text-h`, año/géneros en `--text`.
+- **Botones**: fondo `--accent`, texto blanco, border-radius 6px, padding 8px 16px. Hover con opacidad 0.9. Deshabilitados con opacidad 0.5.
+- **Formularios**: inputs con borde `--border`, focus con borde `--accent`. Labels en `--text-h`. Errores en `--error`.
+- **Mensajes de error**: fondo rojo suave, texto `--error`, borde redondeado 6px.
+- **LoadingSpinner**: color `--accent`, centrado, tamaño 32px.
 
 ### Accesibilidad
 
@@ -425,7 +498,7 @@ Reglas:
 - Actualizar la lista después de eliminar sin requerir recarga manual.
 - No eliminar elementos de la UI antes de la confirmación del backend a menos que la UI optimista tenga un rollback claro.
 
-## 8. Formularios
+## 7. Formularios
 
 La app tendrá varios formularios:
 
@@ -441,25 +514,19 @@ Reglas:
 - Evitar componentes de formulario con demasiadas props u objetos de configuración complejos.
 - Login, registro y búsqueda deben ser formularios separados.
 - Crear y editar película deben reutilizar el mismo `MovieForm`.
-- Se permite un `BaseForm` solo si es pequeño y maneja estructura común: `onSubmit`, estado de carga, error general y children.
 - Preferir componentes pequeños reutilizables de campo/acción.
 
 Estructura sugerida:
 
 ```text
 src/
-  components/
-    forms/
-      BaseForm.jsx
-      FormField.jsx
-      TextInput.jsx
-      TextArea.jsx
-      FileInput.jsx
-      FormActions.jsx
-      LoginForm.jsx
-      RegisterForm.jsx
-      SearchForm.jsx
-      MovieForm.jsx
+ |- components/
+ |   |- forms/
+ |       |- FormField.jsx
+ |       |- LoginForm.jsx
+ |       |- RegisterForm.jsx
+ |       |- SearchForm.jsx
+ |       |- MovieForm.jsx
 ```
 
 Reglas de formularios:
@@ -469,6 +536,8 @@ Reglas de formularios:
 - Los botones deben mostrar estado de carga cuando sea relevante.
 - La validación frontend debe ser mínima y no debe contradecir al backend.
 - No usar Formik, React Hook Form u otras librerías de formularios sin permiso explícito.
+- `FormField` debe ser un componente genérico que reciba `type` como prop y renderice el input adecuado (text, textarea, file, etc.), junto con su `label` y mensaje de error.
+- No crear `BaseForm`, `TextInput`, `TextArea`, `FileInput` ni `FormActions` como componentes separados.
 
 Tests esperados:
 
@@ -477,7 +546,7 @@ Tests esperados:
 - Cada formulario prueba errores relevantes.
 - `MovieForm` prueba tanto el comportamiento de crear como de editar.
 
-## 9. Seguridad Frontend
+## 8. Seguridad Frontend
 
 - No usar `dangerouslySetInnerHTML`.
 - No hardcodear credenciales, tokens, emails de prueba o contraseñas en componentes.
@@ -486,7 +555,7 @@ Tests esperados:
 - Validar entrada del usuario solo como ayuda UX, no como reemplazo de la validación del backend.
 - Tratar cualquier texto recibido del backend como contenido no confiable.
 
-## 10. Política de Paquetes
+## 9. Política de Paquetes
 
 La IA no debe instalar paquetes libremente.
 
@@ -524,7 +593,7 @@ No permitidos sin permiso explícito del usuario:
 - Tailwind, Styled Components, Emotion u otras soluciones de estilos que no sean Sass.
 - Librerías de animación, fecha, validación o utilidades sin una necesidad clara.
 
-## 11. Testing y Calidad
+## 10. Testing y Calidad
 
 ### TDD Estricto
 
@@ -553,7 +622,7 @@ Reglas:
 - No llamar al backend real desde tests automatizados.
 - No usar mocks como datos iniciales de producción.
 - No ocultar limitaciones reales del backend con los mocks.
-- Testear que las solicitudes API usen `credentials: 'include'` y no usen `Authorization: Bearer`.
+- Testear que las solicitudes API incluyan la cabecera `Authorization: Bearer <token>`.
 - Crear datos mock separados para usuarios normales y administradores cuando sea necesario.
 - Preferir MSW para simular endpoints HTTP reales.
 
@@ -563,8 +632,7 @@ Los mocks son obligatorios para la estrategia TDD.
 
 - Tests de API/hook:
   - URL base correcta.
-  - `credentials: 'include'` en solicitudes protegidas.
-  - Sin `Authorization: Bearer`.
+  - `Authorization: Bearer <token>` en solicitudes protegidas.
   - Manejo de errores del backend.
 - Tests de autenticación:
   - Login exitoso.
@@ -618,7 +686,7 @@ Si algo falla, explicar:
 
 No declarar una funcionalidad como terminada si sus tests no pasan.
 
-## 12. Uso de Agentes
+## 11. Uso de Agentes
 
 La IA puede usar agentes o subtareas paralelas de forma controlada.
 
@@ -632,7 +700,7 @@ Responsabilidades del agente principal:
 - Coordinar subtareas.
 - Integrar cualquier propuesta o código producido por subagentes.
 - Exigir TDD estricto.
-- Asegurar que se usen cookies y que JWT no se envíe por headers.
+- Asegurar que el token JWT se envíe correctamente en la cabecera `Authorization`.
 - Revisar rutas, estructura de carpetas, Sass, accesibilidad y seguridad.
 - Ejecutar o solicitar tests, lint y build.
 - Nunca aceptar resultados de subagentes sin validación.
@@ -642,7 +710,7 @@ Subagentes permitidos:
 - Subagente API/backend:
   - Extrae endpoints, payloads, respuestas y errores de `back.yaml`.
   - Detecta contradicciones entre el contrato del backend y los requisitos de la app.
-  - Revisa cookies, CORS, roles y limitaciones del backend.
+  - Revisa autenticación JWT, CORS, roles y limitaciones del backend.
 - Subagente de testing:
   - Propone tests usando TDD estricto.
   - Diseña mocks de MSW.
@@ -664,7 +732,7 @@ Restricciones:
 - El agente principal no debe delegar la revisión final.
 - El uso de agentes no elimina la obligación de seguir TDD estricto.
 
-## 13. Límites Estrictos
+## 12. Límites Estrictos
 
 - No modificar el backend.
 - No cambiar el contrato de la API.
@@ -673,28 +741,28 @@ Restricciones:
 - No dejar funcionalidades principales desconectadas del backend.
 - No terminar con un mockup estático si se solicitó una app funcional.
 - No ocultar errores solo en la consola.
-- No almacenar JWT en el navegador como mecanismo de sesión.
-- No usar `Authorization: Bearer` a menos que el usuario lo solicite explícitamente después.
 - No implementar funcionalidades sin tests previos.
 - No dejar los tests para el final.
 - No eliminar tests para que el build pase.
 
-## 14. Manejo de Incertidumbre
+## 13. Manejo de Incertidumbre
 
-Si este documento contradice `informacion_back/back.yaml`, detener esa parte específica y explicar antes de implementar.
+Si este documento contradice `informacion_back/back.yaml`, o si una funcionalidad solicitada no tiene un endpoint real en el YAML, detenerse y explicarlo antes de implementar. No usar un endpoint existente para simular una funcionalidad distinta.
 
-Advertir cuando:
+Preguntar al usuario qué quiere hacer:
 
-- El backend documenta JWT en el cuerpo pero no documenta cookies.
-- No hay endpoint de logout.
-- No hay endpoint para obtener usuario o rol actual.
+- Modificar el backend para añadir el endpoint faltante.
+- Descartar la funcionalidad.
+- Aceptar una alternativa que funcione con los endpoints reales existentes.
+
+Casos que deben disparar esta advertencia:
+
+- No hay endpoint de logout. Añadir `// TODO` en el código al llegar a esa parte.
+- No hay endpoint para obtener usuario o rol actual. Asumir que el rol viene en el payload del JWT. Si no es así, añadir `// TODO`.
 - Falta un endpoint requerido por la UI en el YAML.
-- El flujo de cookies requiere cambios de CORS o `SameSite` en el backend.
 - Una funcionalidad solicitada requeriría cambios en el backend.
 
-Proponer una solución compatible con el contrato actual, pero no inventar comportamiento del backend.
-
-## 15. Orden de Trabajo Recomendado
+## 14. Orden de Trabajo Recomendado
 
 Trabajar en pequeños bloques verificables, usando TDD estricto en cada bloque:
 
@@ -723,7 +791,7 @@ Trabajar en pequeños bloques verificables, usando TDD estricto en cada bloque:
 
 No pasar al siguiente bloque mientras el bloque actual tenga tests fallando.
 
-## 16. Criterios de Finalización
+## 15. Criterios de Finalización
 
 La tarea está completa cuando:
 
@@ -731,7 +799,7 @@ La tarea está completa cuando:
 - Existen tests relevantes para API/hook, autenticación, usuario, admin e interfaz.
 - Todos los tests pasan.
 - El usuario puede registrarse o iniciar sesión.
-- La sesión funciona mediante cookies y las solicitudes protegidas usan `credentials: 'include'`.
+- La sesión funciona mediante JWT y las solicitudes protegidas usan `Authorization: Bearer <token>`.
 - Un usuario puede buscar películas y gestionar favoritos.
 - Un admin puede gestionar películas.
 - La app se construye exitosamente.
