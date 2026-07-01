@@ -1,17 +1,37 @@
 # Guía de Desarrollo IA - Movie App Frontend
 
+## Índice
+
+- [1. Objetivo y Contexto](#1-objetivo-y-contexto)
+- [2. Reglas Generales](#2-reglas-generales)
+- [3. Convenciones](#3-convenciones)
+- [4. Arquitectura](#4-arquitectura)
+- [5. Backend y Sesión](#5-backend-y-sesión)
+- [6. UI/UX](#6-uiux)
+- [7. Formularios](#7-formularios)
+- [8. Seguridad Frontend](#8-seguridad-frontend)
+- [9. Política de Paquetes](#9-política-de-paquetes)
+- [10. Testing y Calidad](#10-testing-y-calidad)
+- [11. Uso de Agentes](#11-uso-de-agentes)
+- [12. Límites Estrictos](#12-límites-estrictos)
+- [13. Manejo de Incertidumbre](#13-manejo-de-incertidumbre)
+- [14. Git](#14-git)
+- [15. Changelog](#15-changelog)
+- [16. Orden de Trabajo Recomendado](#16-orden-de-trabajo-recomendado)
+- [17. Criterios de Finalización](#17-criterios-de-finalización)
+
 ## 1. Objetivo y Contexto
 
 ### Objetivo
 
-Construir un frontend funcional y mantenible para una Movie App con React y Vite, consumiendo únicamente el contrato del backend documentado en `informacion_back/back.yaml`.
+Construir un frontend funcional y mantenible para una Movie App con React y Vite, consumiendo únicamente el contrato del backend documentado en `context/back.yaml`.
 
 La IA no debe inventar endpoints, cambiar el contrato de la API ni modificar el backend.
 
 ### Contexto del Proyecto
 
 - El frontend vive en `move-app-front`.
-- El contrato del backend está documentado en `informacion_back/back.yaml`.
+- El contrato del backend está documentado en `context/back.yaml`.
 - La app usa React, Vite y JavaScript.
 - Antes de implementar, la IA debe leer:
   - `package.json`
@@ -19,7 +39,7 @@ La IA no debe inventar endpoints, cambiar el contrato de la API ni modificar el 
   - `src/App.jsx`
   - `src/App.css`
   - `src/index.css`
-  - `informacion_back/back.yaml`
+  - Todo el contenido de la carpeta `context/`
 
 ### Variables de Entorno
 
@@ -36,7 +56,7 @@ Reglas:
 
 ### Backend
 
-Usar solo los endpoints definidos en `informacion_back/back.yaml`.
+Usar solo los endpoints definidos en `context/back.yaml`.
 
 Servidores disponibles:
 
@@ -60,6 +80,7 @@ Si no existe variable de entorno, usar un valor predeterminado claro y documenta
 - Mantener el código simple y entendible para un proyecto de bootcamp.
 - Evitar sobreingeniería.
 - Mantener responsabilidades separadas cuando los archivos crezcan demasiado.
+- No implementar código sin la aprobación explícita del usuario. Primero presentar un plan de cambios y esperar confirmación antes de ejecutarlos.
 
 ## 3. Convenciones
 
@@ -609,13 +630,21 @@ Trabajar siempre en ciclos:
 
 No implementar una nueva funcionalidad antes de escribir su test.
 
+### Reglas de Testeo
+
+- Un test debe verificar **un comportamiento concreto**. No agrupar éxito y error en el mismo `it`.
+- Usar `describe` por componente/página/hook y un `it` por cada escenario.
+- Cubrir casos extremos: listas vacías, sesión expirada (`401`), permisos insuficientes (`403`), errores de red, imágenes rotas y valores límite.
+- No testear el mismo comportamiento en múltiples capas. Si `useConsultas` ya prueba que las llamadas llevan `Authorization`, no repetirlo en tests de página.
+- Los tests de interfaz deben priorizar flujos completos del usuario (login → buscar → ver detalle) sobre tests de renderizado aislado.
+
 ### Mocks
 
 Los tests no deben depender del backend real. Los mocks deben representar el backend, no reemplazarlo en producción.
 
 Reglas:
 
-- Los mocks deben seguir `informacion_back/back.yaml`. No inventar campos, rutas o estructuras de respuesta.
+- Los mocks deben seguir `context/back.yaml`. No inventar campos, rutas o estructuras de respuesta.
 - No usar datos hardcodeados en componentes como sustituto de mocks.
 - Cubrir respuestas de éxito, vacío y error. Incluir `400`, `401`, `403` y `500` cuando sea relevante.
 - Mantener los mocks separados del código de producción, en `src/test/mocks` o `src/mocks`.
@@ -666,7 +695,11 @@ Si faltan herramientas, instalar solo las necesarias para TDD y explicar por qu�
 
 ### Verificación
 
+Antes de ejecutar los tests, presentar al usuario un resumen de los tests que se van a ejecutar: qué áreas cubren y qué comportamiento verifican.
+
 Antes de finalizar cada bloque funcional, ejecutar los tests relacionados.
+
+Los tests que creen datos (como crear una película en admin) deben tener su correspondiente test de limpieza que elimine esos datos, o bien agruparse en un bloque que ejecute la limpieza al final. No deben quedar rastros de pruebas en el estado de la aplicación.
 
 Antes de finalizar la tarea completa, ejecutar:
 
@@ -695,7 +728,7 @@ El agente principal debe actuar como coordinador, implementador y revisor final.
 Responsabilidades del agente principal:
 
 - Leer y aplicar este `agent.md`.
-- Leer y respetar `informacion_back/back.yaml`.
+- Leer y respetar `context/back.yaml`.
 - Tomar decisiones finales de arquitectura.
 - Coordinar subtareas.
 - Integrar cualquier propuesta o código producido por subagentes.
@@ -747,7 +780,7 @@ Restricciones:
 
 ## 13. Manejo de Incertidumbre
 
-Si este documento contradice `informacion_back/back.yaml`, o si una funcionalidad solicitada no tiene un endpoint real en el YAML, detenerse y explicarlo antes de implementar. No usar un endpoint existente para simular una funcionalidad distinta.
+Si este documento contradice `context/back.yaml`, o si una funcionalidad solicitada no tiene un endpoint real en el YAML, detenerse y explicarlo antes de implementar. No usar un endpoint existente para simular una funcionalidad distinta.
 
 Preguntar al usuario qué quiere hacer:
 
@@ -762,36 +795,68 @@ Casos que deben disparar esta advertencia:
 - Falta un endpoint requerido por la UI en el YAML.
 - Una funcionalidad solicitada requeriría cambios en el backend.
 
-## 14. Orden de Trabajo Recomendado
+## 14. Git
 
-Trabajar en pequeños bloques verificables, usando TDD estricto en cada bloque:
+### Ramas
 
-1. Revisar `back.yaml` y archivos principales del frontend.
-2. Preparar configuración de testing:
-   - Vitest.
-   - React Testing Library.
-   - jsdom.
-   - MSW.
-   - `npm run test`.
-3. Crear mocks basados en YAML:
-   - Auth.
-   - Películas de usuario.
-   - Favoritos.
-   - Admin.
-   - Errores principales.
-4. Crear y testear `useConsultas`.
-5. Implementar autenticación con tests.
-6. Implementar experiencia de usuario con tests.
-7. Implementar panel de admin con tests.
-8. Aplicar Sass mobile first.
-9. Ejecutar verificación final:
-   - `npm run test`
-   - `npm run lint`
-   - `npm run build`
+- `main`: solo código que pasa tests y build.
+- Ramas de funcionalidad: `feat/<nombre>`, por ejemplo `feat/login`, `feat/admin-crud`.
+- Crear una rama nueva por cada bloque de trabajo y eliminar tras integrar.
 
-No pasar al siguiente bloque mientras el bloque actual tenga tests fallando.
+### Commits
 
-## 15. Criterios de Finalización
+- Hacer commit después de cada ciclo TDD en verde (test escrito → falla → código implementado → pasa).
+- Mensaje en presente simple, corto y en inglés: `Add login form`, `Fix search error`, `Refactor useConsultas`.
+- No incluir `.env`, `node_modules/` ni `dist/` en los commits.
+
+### Pull Requests
+
+- No obligatorios para este proyecto a menos que se trabaje en equipo.
+- Si se hacen, incluir: qué hace, cómo se probó y captura de pantalla si aplica.
+
+### No commitear
+
+- `.env`
+- `node_modules/`
+- `dist/`
+
+## 15. Changelog
+
+- Mantener un archivo `CHANGELOG.md` en la raíz del proyecto.
+- Durante el desarrollo, todos los cambios se registran bajo `[Unreleased]`.
+- Al final de cada sesión, determinar el bump según semver:
+
+| Cambio | Bump | Ejemplo |
+|---|---|---|
+| Primera versión funcional | `1.0.0` | Todos los criterios de finalización cumplidos |
+| Nuevas funcionalidades | MINOR (+0.1.0) | Cada bloque del Orden de Trabajo completado |
+| Correcciones o refactors | PATCH (+0.0.1) | Bugs, lint, mejoras sin features nuevas |
+| Cambio rupturista | MAJOR (+1.0.0) | Solo cuando el usuario lo indique explícitamente |
+
+- Al cerrar la sesión, renombrar `[Unreleased]` a la nueva versión con fecha y comenzar un nuevo `[Unreleased]` arriba.
+
+Formato:
+
+```markdown
+# Changelog
+
+## [Unreleased]
+
+### Added
+- ...
+
+## [1.0.0] - 2026-07-01
+### Added
+- Login and signup with JWT authentication
+- Movie search and catalog
+- Admin CRUD for movies
+```
+
+## 16. Orden de Trabajo Recomendado
+
+Ver `context/orden_de_trabajo.md`.
+
+## 17. Criterios de Finalización
 
 La tarea está completa cuando:
 
